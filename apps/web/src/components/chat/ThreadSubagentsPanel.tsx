@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { findLatestTaskList } from "../../session-logic";
+import { ThreadActiveTasksSection } from "./ThreadActiveTasksSection";
 import { textDirection } from "~/textDirection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -892,6 +894,14 @@ export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
 
   const currentThread = projection?.thread ?? currentShell?.source ?? null;
+  const taskList = findLatestTaskList(projection);
+  const turnItems = projection?.turnItems ?? [];
+  const pendingBackgroundTasks = currentShell?.pendingBackgroundTasks ?? [];
+  const hasCommandActivity = turnItems.some((item) => item.type === "command_execution");
+  const hasTaskActivity =
+    hasCommandActivity ||
+    (taskList !== null && taskList.steps.length > 0) ||
+    pendingBackgroundTasks.length > 0;
   const overview = deriveThreadSubagentsOverview({
     currentThreadId: threadId,
     projection,
@@ -955,35 +965,45 @@ export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           (currentShell?.pendingBackgroundTasks.some((task) => task.kind === "subagent") ??
             false)));
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-        {loadingEmpty ? (
-          <>
-            <Spinner size="sm" />
-            <p className="text-xs text-muted-foreground">
-              <T>Loading…</T>
-            </p>
-          </>
-        ) : (
-          <>
-            <BotIcon aria-hidden className="size-6 text-muted-foreground/60" />
-            <p className="text-sm font-medium">
+      <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
+        {hasTaskActivity ? (
+          <ThreadActiveTasksSection
+            taskList={taskList}
+            pendingBackgroundTasks={pendingBackgroundTasks}
+            turnItems={turnItems}
+            includeSubagentTasks
+          />
+        ) : null}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+          {loadingEmpty ? (
+            <>
+              <Spinner size="sm" />
+              <p className="text-xs text-muted-foreground">
+                <T>Loading…</T>
+              </p>
+            </>
+          ) : (
+            <>
+              <BotIcon aria-hidden className="size-6 text-muted-foreground/60" />
+              <p className="text-sm font-medium">
+                {familyReadState === "failed" ? (
+                  <T>Could not load subagents</T>
+                ) : (
+                  <T>No subagents yet</T>
+                )}
+              </p>
               {familyReadState === "failed" ? (
-                <T>Could not load subagents</T>
-              ) : (
-                <T>No subagents yet</T>
-              )}
-            </p>
-            {familyReadState === "failed" ? (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => threadFamilies.refresh(appAtomRegistry, environmentId, threadId)}
-              >
-                <T>Retry</T>
-              </Button>
-            ) : null}
-          </>
-        )}
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => threadFamilies.refresh(appAtomRegistry, environmentId, threadId)}
+                >
+                  <T>Retry</T>
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
     );
   }
@@ -1034,6 +1054,11 @@ export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       >
         <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
           <ScrollArea scrollFade className="min-h-0 flex-1">
+            <ThreadActiveTasksSection
+              taskList={taskList}
+              pendingBackgroundTasks={pendingBackgroundTasks}
+              turnItems={turnItems}
+            />
             <div
               ref={(node) =>
                 setScrollElement(
