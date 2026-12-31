@@ -5,14 +5,13 @@ import * as DateTime from "effect/DateTime";
 import {
   CheckCircle2Icon,
   ChevronRightIcon,
-  CircleDotIcon,
   CircleIcon,
   ListChecksIcon,
   TerminalIcon,
   XCircleIcon,
 } from "lucide-react";
 import { useGT } from "gt-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import type { TaskListPlan } from "../../session-logic";
@@ -38,13 +37,28 @@ function commandLabel(item: CommandExecutionItem): string {
   return firstLine || item.input.trim() || item.id;
 }
 
-function commandDurationLabel(item: CommandExecutionItem): string | null {
-  if (!item.startedAt || !item.updatedAt) return null;
-  const ms = Math.max(
-    0,
-    DateTime.toEpochMillis(item.updatedAt) - DateTime.toEpochMillis(item.startedAt),
-  );
+function commandDurationLabel(item: CommandExecutionItem, nowMs?: number): string | null {
+  if (!item.startedAt) return null;
+  const endMs =
+    isActiveCommandStatus(item.status) && nowMs !== undefined
+      ? nowMs
+      : item.updatedAt
+        ? DateTime.toEpochMillis(item.updatedAt)
+        : null;
+  if (endMs === null) return null;
+  const ms = Math.max(0, endMs - DateTime.toEpochMillis(item.startedAt));
   return formatDuration(ms);
+}
+
+function useLiveNowMs(active: boolean): number {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 1s interval timer for live running command elapsed duration
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return nowMs;
 }
 
 export function ThreadActiveTasksSection({
@@ -60,7 +74,7 @@ export function ThreadActiveTasksSection({
 }) {
   const gt = useGT();
   const [finishedOpen, setFinishedOpen] = useState(false);
-  const [tasksOpenOverride, setTasksOpenOverride] = useState<boolean | null>(null);
+  const [tasksOpen, setTasksOpen] = useState(true);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const commandItems = turnItems.filter(
@@ -81,6 +95,7 @@ export function ThreadActiveTasksSection({
   ).filter((task) => !runningNativeIds.has(task.nativeItemId ?? task.taskId));
 
   const runningCount = runningCommands.length + visibleBackgroundTasks.length;
+  const liveNowMs = useLiveNowMs(runningCommands.length > 0);
   const hasPlanSteps = taskList !== null && taskList.steps.length > 0;
 
   if (runningCount === 0 && finishedCommands.length === 0 && !hasPlanSteps) {
@@ -90,9 +105,6 @@ export function ThreadActiveTasksSection({
   const doneCount = hasPlanSteps
     ? taskList.steps.filter((step) => step.status === "completed").length
     : 0;
-  const allTasksDone = hasPlanSteps && doneCount === taskList.steps.length;
-  // Keep checklist expanded while work is active; collapse neatly once all items are done.
-  const tasksOpen = tasksOpenOverride ?? !allTasksDone;
 
   const toggleExpanded = (id: string) => {
     setExpandedIds((current) => {
@@ -117,6 +129,7 @@ export function ThreadActiveTasksSection({
           <ul className="flex flex-col gap-0.5 text-xs">
             {runningCommands.map((item) => {
               const label = commandLabel(item);
+              const duration = commandDurationLabel(item, liveNowMs);
               const expanded = expandedIds.has(item.id);
               return (
                 <li key={item.id} className="overflow-hidden rounded-md">
@@ -136,6 +149,11 @@ export function ThreadActiveTasksSection({
                     >
                       {label}
                     </span>
+                    {duration ? (
+                      <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+                        {duration}
+                      </span>
+                    ) : null}
                     <ChevronRightIcon
                       aria-hidden
                       className={cn(
@@ -205,7 +223,7 @@ export function ThreadActiveTasksSection({
             />
           </button>
           {finishedOpen ? (
-            <ul className="flex flex-col gap-0.5 pl-1 text-xs">
+            <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto pl-1 text-xs">
               {finishedCommands.map((item) => {
                 const label = commandLabel(item);
                 const duration = commandDurationLabel(item);
@@ -279,7 +297,7 @@ export function ThreadActiveTasksSection({
           <button
             type="button"
             aria-expanded={tasksOpen}
-            onClick={() => setTasksOpenOverride(!tasksOpen)}
+            onClick={() => setTasksOpen((value) => !value)}
             className={cn(
               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent/40 hover:text-foreground",
               ROW_INTERACTION,
@@ -300,7 +318,7 @@ export function ThreadActiveTasksSection({
             />
           </button>
           {tasksOpen ? (
-            <ul className="flex flex-col gap-0.5 px-2 pb-1 text-xs">
+            <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-lg border border-border/50 bg-muted/15 px-2.5 py-2 text-xs">
               {taskList.steps.map((step) => (
                 <li key={step.id} className="flex min-w-0 items-start gap-2 py-0.5">
                   <span
@@ -308,7 +326,7 @@ export function ThreadActiveTasksSection({
                     className={cn(
                       "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
                       step.status === "completed"
-                        ? "text-muted-foreground/65"
+                        ? "text-muted-foreground/60"
                         : step.status === "running"
                           ? "text-foreground"
                           : "text-muted-foreground/40",
@@ -317,7 +335,7 @@ export function ThreadActiveTasksSection({
                     {step.status === "completed" ? (
                       <CheckCircle2Icon />
                     ) : step.status === "running" ? (
-                      <CircleDotIcon />
+                      <Spinner size="xs" />
                     ) : (
                       <CircleIcon />
                     )}
@@ -329,7 +347,7 @@ export function ThreadActiveTasksSection({
                         ? "text-muted-foreground/70"
                         : step.status === "running"
                           ? "font-medium text-foreground"
-                          : "text-foreground/80",
+                          : "text-foreground/85",
                     )}
                     dir={textDirection(step.text)}
                   >

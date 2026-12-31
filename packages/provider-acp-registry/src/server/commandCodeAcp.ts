@@ -400,6 +400,10 @@ export function makeCommandCodeSessionUpdateNormalizer(): (
       if (!tracked && Option.isSome(input)) {
         const subject = input.value.subject.trim();
         if (subject.length > 0) {
+          // Start a fresh checklist when a new task_create batch begins after all prior tasks completed.
+          if (tasks.length > 0 && tasks.every((task) => task.status === "completed")) {
+            tasks.length = 0;
+          }
           tracked = {
             id: String(tasks.length + 1),
             content: subject,
@@ -412,7 +416,15 @@ export function makeCommandCodeSessionUpdateNormalizer(): (
       const outputText = extractContentBlocksText(update.content);
       const createdId = outputText ? TASK_CREATED_ID_PATTERN.exec(outputText)?.[1] : undefined;
       if (tracked && createdId) {
-        tracked.id = createdId;
+        const existingIndex = tasks.findIndex((task) => task !== tracked && task.id === createdId);
+        if (existingIndex >= 0) {
+          const trackedIndex = tasks.indexOf(tracked);
+          if (trackedIndex >= 0) tasks.splice(trackedIndex, 1);
+          tasks[existingIndex]!.content = tracked.content;
+          tracked = tasks[existingIndex]!;
+        } else {
+          tracked.id = createdId;
+        }
       }
       if (finished) {
         taskByCallKey.delete(callKey);

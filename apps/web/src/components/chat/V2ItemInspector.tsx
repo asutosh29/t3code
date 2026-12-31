@@ -1,4 +1,5 @@
 import { T, Var, useGT, useMessages } from "gt-react";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { systemNoticeLabel } from "@t3tools/client-runtime/contract-labels";
 import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
@@ -20,7 +21,7 @@ import {
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ExternalLinkIcon } from "lucide-react";
+import { CheckCircle2Icon, CircleIcon, ExternalLinkIcon } from "lucide-react";
 import { memo, type ReactNode, Suspense, use } from "react";
 
 import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
@@ -32,7 +33,9 @@ import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
+import { useQuietThreadProjection } from "~/state/entities";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -368,6 +371,67 @@ function ToolCallBody(
   );
 }
 
+const LIVE_TODO_RUN_STATUSES = new Set(["preparing", "queued", "starting", "running", "waiting"]);
+
+function InlineTodoList({
+  environmentId,
+  sourceThreadId,
+  item,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly sourceThreadId: OrchestrationV2ProjectedTurnItem["sourceThreadId"];
+  readonly item: Extract<OrchestrationV2TurnItem, { readonly type: "todo_list" }>;
+}) {
+  const projection = useQuietThreadProjection(
+    scopeThreadRef(environmentId, sourceThreadId),
+  )?.projection;
+  const run = projection?.runs.find((candidate) => candidate.id === item.runId);
+  const runIsLive = run !== undefined && LIVE_TODO_RUN_STATUSES.has(run.status);
+
+  return (
+    <ul className="flex max-h-60 flex-col gap-1.5 overflow-y-auto rounded-lg border border-border/60 bg-muted/15 px-3 py-2.5 text-xs">
+      {item.steps.map((step) => {
+        const stepActive = step.status === "running" && runIsLive;
+        return (
+          <li key={step.id} className="flex min-w-0 items-start gap-2.5">
+            <span
+              aria-hidden
+              className={cn(
+                "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
+                step.status === "completed"
+                  ? "text-muted-foreground/60"
+                  : stepActive
+                    ? "text-foreground"
+                    : "text-muted-foreground/40",
+              )}
+            >
+              {step.status === "completed" ? (
+                <CheckCircle2Icon />
+              ) : stepActive ? (
+                <Spinner size="xs" />
+              ) : (
+                <CircleIcon />
+              )}
+            </span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 leading-4",
+                step.status === "completed"
+                  ? "text-muted-foreground/70"
+                  : stepActive
+                    ? "font-medium text-foreground"
+                    : "text-foreground/85",
+              )}
+            >
+              {step.text}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -587,13 +651,10 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         <StructuredValue value={providerErrorPresentation(item, m, locale).detail} />
       ) : null}
       {item.type === "todo_list" ? (
-        <StructuredValue
-          value={item.steps
-            .map(
-              (step) =>
-                `${step.status === "completed" ? "✓" : step.status === "running" ? "◉" : "○"} ${step.text}`,
-            )
-            .join("\n")}
+        <InlineTodoList
+          environmentId={props.environmentId}
+          sourceThreadId={props.projectedItem.sourceThreadId}
+          item={item}
         />
       ) : null}
     </div>
