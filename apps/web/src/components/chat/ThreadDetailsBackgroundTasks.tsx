@@ -146,7 +146,7 @@ export function ThreadDetailsBackgroundTasks({
           {showTasks ? (
             <ul
               data-testid="thread-details-live-tasks"
-              className="flex max-h-56 flex-col gap-1 overflow-y-auto px-2.5 pb-1.5 text-xs"
+              className="max-h-56 space-y-1 overflow-y-auto px-2.5 pb-1.5 text-xs"
             >
               {taskList.steps.map((step) => (
                 <li key={step.id} className="flex min-w-0 items-start gap-2 py-0.5">
@@ -321,7 +321,7 @@ export function ThreadDetailsBackgroundTasks({
                   />
                 </button>
                 {showCompleted ? (
-                  <ul className="flex max-h-48 flex-col gap-0.5 overflow-y-auto pl-1">
+                  <ul className="max-h-52 space-y-0.5 overflow-y-auto pl-1">
                     {finishedCommands.slice(0, 12).map((item) => {
                       const label = commandLabel(item);
                       const duration = commandDurationLabel(item);
@@ -331,13 +331,13 @@ export function ThreadDetailsBackgroundTasks({
                         (item.exitCode !== undefined && item.exitCode !== 0);
                       const expanded = expandedId === item.id;
                       return (
-                        <li key={item.id} className="overflow-hidden rounded-md">
+                        <li key={item.id} className="shrink-0 rounded-md">
                           <button
                             type="button"
                             aria-expanded={expanded}
                             onClick={() => setExpandedId(expanded ? null : item.id)}
                             className={cn(
-                              "flex w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs hover:bg-accent/45",
+                              "flex w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs leading-4 hover:bg-accent/45",
                               ROW_INTERACTION,
                             )}
                           >

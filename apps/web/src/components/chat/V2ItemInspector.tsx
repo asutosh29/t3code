@@ -389,7 +389,7 @@ function InlineTodoList({
   const runIsLive = run !== undefined && LIVE_TODO_RUN_STATUSES.has(run.status);
 
   return (
-    <ul className="flex max-h-60 flex-col gap-1.5 overflow-y-auto rounded-lg border border-border/60 bg-muted/15 px-3 py-2.5 text-xs">
+    <ul className="max-h-60 space-y-1.5 overflow-y-auto rounded-lg border border-border/60 bg-muted/15 px-3 py-2.5 text-xs">
       {item.steps.map((step) => {
         const stepActive = step.status === "running" && runIsLive;
         return (

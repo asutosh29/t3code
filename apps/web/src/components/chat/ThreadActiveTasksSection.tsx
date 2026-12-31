@@ -223,7 +223,7 @@ export function ThreadActiveTasksSection({
             />
           </button>
           {finishedOpen ? (
-            <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto pl-1 text-xs">
+            <ul className="max-h-56 space-y-0.5 overflow-y-auto pl-1 text-xs">
               {finishedCommands.map((item) => {
                 const label = commandLabel(item);
                 const duration = commandDurationLabel(item);
@@ -233,7 +233,7 @@ export function ThreadActiveTasksSection({
                   (item.exitCode !== undefined && item.exitCode !== 0);
                 const expanded = expandedIds.has(item.id);
                 return (
-                  <li key={item.id} className="overflow-hidden rounded-md">
+                  <li key={item.id} className="shrink-0 rounded-md">
                     <button
                       type="button"
                       aria-expanded={expanded}
@@ -318,7 +318,7 @@ export function ThreadActiveTasksSection({
             />
           </button>
           {tasksOpen ? (
-            <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-lg border border-border/50 bg-muted/15 px-2.5 py-2 text-xs">
+            <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border/50 bg-muted/15 px-2.5 py-2 text-xs">
               {taskList.steps.map((step) => (
                 <li key={step.id} className="flex min-w-0 items-start gap-2 py-0.5">
                   <span
