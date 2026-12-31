@@ -27,6 +27,7 @@ import {
   officialAcpRegistryIconUrlForAgentId,
   resolveOfficialAcpRegistryIconUrl,
 } from "../settings/AcpRegistryIcon";
+import { LocalAcpFallbackIcon, resolveLocalAcpFallbackIconKind } from "../settings/localAcpIcons";
 
 const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("codex")]: OpenAI,
@@ -132,6 +133,13 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
     agentId: props.acpRegistryAgentId,
     iconUrl: props.acpRegistryIconUrl,
   });
+  const localAcpIconKind =
+    isAcpRegistry && acpRegistryIconUrl === null
+      ? resolveLocalAcpFallbackIconKind({
+          agentId: props.acpRegistryAgentId,
+          displayName: props.displayName,
+        })
+      : null;
 
   const compact = props.size === "compact";
   const tab = providerInstanceTabMetrics(compact ? 14 : 20);
@@ -185,11 +193,19 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       data-provider-accent-color={accentColor}
     >
       {isAcpRegistry ? (
-        <AcpRegistryAgentIcon
-          className={cn("size-5 rounded-none bg-transparent", iconClassName)}
-          fallbackClassName="size-full"
-          icon={acpRegistryIconUrl}
-        />
+        localAcpIconKind !== null ? (
+          <LocalAcpFallbackIcon
+            kind={localAcpIconKind}
+            className={cn("size-5 shrink-0", iconClassName)}
+            aria-hidden
+          />
+        ) : (
+          <AcpRegistryAgentIcon
+            className={cn("size-5 rounded-none bg-transparent", iconClassName)}
+            fallbackClassName="size-full"
+            icon={acpRegistryIconUrl}
+          />
+        )
       ) : isCustomEndpoint ? (
         // The tile is a size container: below ~18px it keeps one letter and drops the mark.
         <span

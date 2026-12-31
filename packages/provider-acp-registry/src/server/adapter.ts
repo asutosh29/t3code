@@ -17,6 +17,13 @@ import {
   isCopilotLostSessionError,
   makeCopilotSubagentRouting,
 } from "./copilotAcp.ts";
+import {
+  extractCommandCodePermissionQuestion,
+  extractCommandCodeSubagentUpdate,
+  isCommandCodeProvisionalSubagentTool,
+  isCommandCodeSettings,
+  makeCommandCodeSessionUpdateNormalizer,
+} from "./commandCodeAcp.ts";
 import { prefersHttpMcpTransport } from "./mcpTransport.ts";
 import {
   defaultInstanceIdForDriver,
@@ -257,6 +264,7 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
       /^(?:mistral-)?vibe(?:-acp)?(\.exe|\.cmd)?$/i.test(
         options.settings.commandPath.split(/[\\/]/).pop() ?? "",
       ));
+  const isCommandCode = isCommandCodeSettings(options.settings);
   const runtimeOptions = isClaude
     ? {
         ...options,
@@ -322,7 +330,14 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
           extractSubagentUpdate: extractClaudeSubagentUpdate,
           isProvisionalSubagentTool: isClaudeProvisionalSubagentTool,
         }
-      : {}),
+      : isCommandCode
+        ? {
+            normalizeSessionUpdate: makeCommandCodeSessionUpdateNormalizer(),
+            extractPermissionQuestion: extractCommandCodePermissionQuestion,
+            extractSubagentUpdate: extractCommandCodeSubagentUpdate,
+            isProvisionalSubagentTool: isCommandCodeProvisionalSubagentTool,
+          }
+        : {}),
     // Hermes replies on the root session when a background process it started exits; no
     // prompt response follows, so the continuation ends on the deferred-finalize debounce.
     // Hermes is not in the public registry and may run through a wrapper, so only its
