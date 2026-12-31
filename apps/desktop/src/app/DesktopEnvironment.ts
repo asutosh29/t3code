@@ -107,10 +107,11 @@ export function resolveDesktopAppBranding(input: {
   readonly appVersion: string;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
+  const customDisplayName = process.env.T3CODE_APP_DISPLAY_NAME?.trim();
   return {
     baseName: APP_BASE_NAME,
     stageLabel,
-    displayName: `${APP_BASE_NAME} (${stageLabel})`,
+    displayName: customDisplayName || `${APP_BASE_NAME} (${stageLabel})`,
   };
 }
 
