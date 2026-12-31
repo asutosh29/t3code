@@ -322,7 +322,7 @@ export function ThreadDetailsBackgroundTasks({
                 </button>
                 {showCompleted ? (
                   <ul className="max-h-52 space-y-0.5 overflow-y-auto pl-1">
-                    {finishedCommands.slice(0, 12).map((item) => {
+                    {finishedCommands.slice(0, 10).map((item) => {
                       const label = commandLabel(item);
                       const duration = commandDurationLabel(item);
                       const failed =

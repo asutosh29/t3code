@@ -224,7 +224,7 @@ export function ThreadActiveTasksSection({
           </button>
           {finishedOpen ? (
             <ul className="max-h-56 space-y-0.5 overflow-y-auto pl-1 text-xs">
-              {finishedCommands.map((item) => {
+              {finishedCommands.slice(0, 15).map((item) => {
                 const label = commandLabel(item);
                 const duration = commandDurationLabel(item);
                 const failed =
